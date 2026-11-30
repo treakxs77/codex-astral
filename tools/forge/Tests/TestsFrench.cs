@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -23,6 +23,13 @@ class TestsFrench {
     }
     static void Run(string packs) {
         var assembly=typeof(ModuleSettings).Assembly;
+        string manifestPath=Path.Combine(dir,"package","manifest.json");
+        if(File.Exists(manifestPath)&&new Version((string)Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(manifestPath))["version"])>=new Version("1.14.5")){
+            byte[] binary=File.ReadAllBytes(Path.Combine(dir,"Pathing.dll"));
+            string binaryText=System.Text.Encoding.Unicode.GetString(binary)+"\n"+System.Text.Encoding.Unicode.GetString(binary,1,binary.Length-1);
+            Check("new search results translated",binaryText.Contains("résultats supplémentaires (affinez votre recherche)"));
+            Check("new English search results absent",!binaryText.Contains("more results (refine your search)"));
+        }
         var language=assembly.GetType("BhModule.Community.Pathing.MarkerPackRepo.PackLanguage",true);
         Func<string,string> label=f=>(string)language.GetMethod("DownloadLabel").Invoke(null,new object[]{f});
         Check("French download",label("reactif.fr.taco")=="FR");

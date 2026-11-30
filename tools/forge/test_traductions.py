@@ -37,5 +37,17 @@ class Tests(unittest.TestCase):
     def test_urls_variables_and_brands_are_protected(self):
         text='Blish HUD https://example.test/path?q=2 {0} %s <b>Guild Wars 2</b>'
         self.assertEqual(SAFE.findall(text),['Blish HUD','https://example.test/path?q=2','{0}','%s','<b>','Guild Wars 2','</b>'])
+    def test_blocked_translation_is_not_a_success(self):
+        from actualiser import preparation_status
+        summary=self.root/'summary.md'
+        feed={'Releases':[{'Id':'bh.community.pathing','Version':'1.14.4'}],'Pending':[{'Id':'bh.community.pathing','Version':'1.14.5','Reason':'Patch incompatible\nTreeView.cs'}]}
+        self.assertEqual(preparation_status(feed,summary),1)
+        text=summary.read_text(encoding='utf-8');self.assertIn('1.14.5',text);self.assertIn('Patch incompatible TreeView.cs',text)
+        self.assertEqual(feed['Releases'][0]['Version'],'1.14.4')
+    def test_ready_translation_has_success_status(self):
+        from actualiser import preparation_status
+        summary=self.root/'summary.md'
+        self.assertEqual(preparation_status({'Releases':[{'Version':'1.14.5'}],'Pending':[]},summary),0)
+        self.assertIn('adaptations bloquées : 0',summary.read_text(encoding='utf-8'))
 
 if __name__=='__main__':unittest.main()

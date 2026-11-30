@@ -36,3 +36,13 @@ jobs:
           if ($env:PUBLISH -eq 'true') { $arguments += '--publish' }
           python @arguments
           if ($LASTEXITCODE -ne 0) { throw 'Préparation des traductions impossible.' }
+      - name: Conserver les diagnostics de préparation
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: diagnostics-traductions
+          path: |
+            tools/forge/Travail/*.log
+            tools/forge/Distribution/catalogue-fr.json
+          if-no-files-found: ignore
+          retention-days: 7

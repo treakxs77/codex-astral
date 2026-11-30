@@ -37,6 +37,19 @@ def model(work):
 def recipe(id,kind,ver,original,original_hash,french):
     return {'Id':id,'Kind':kind,'Version':ver,'OriginalUrl':original,'OriginalHash':original_hash,'FrenchUrl':FEED_BASE+french.name,'FrenchHash':digest(french),'Ready':True}
 
+def preparation_status(feed,summary=None):
+    """Keep safe previous packages, but never report a blocked translation as a successful run."""
+    pending=feed.get('Pending',[])
+    target=summary or os.environ.get('GITHUB_STEP_SUMMARY')
+    if target:
+        lines=['## Traductions de la Forge',f"Paquets prêts : {len(feed.get('Releases',[]))} ; adaptations bloquées : {len(pending)}."]
+        for item in pending:
+            reason=str(item.get('Reason','À vérifier')).replace('\n',' ').replace('\r',' ')[:1000]
+            lines.append(f"- {item['Id']} {item['Version']} : {reason}")
+        Path(target).write_text('\n'.join(lines)+'\n',encoding='utf-8')
+    if pending:print('::error::Des adaptations restent bloquées. Les versions françaises précédentes sont conservées ; consulter le résumé et les diagnostics.',flush=True)
+    return 1 if pending else 0
+
 def pathing(latest,work,out,modeldir):
     ver=latest['version'];official=get(latest['location'],work/'Pathing-officiel.bhm')
     if digest(official)!=latest['hash'].lower():raise ValueError('Empreinte officielle Pathing incorrecte')
@@ -132,5 +145,6 @@ def main():
         for offset in range(0,len(assets),8):subprocess.run([gh,'release','upload','forge-traductions','--repo',repo,'--clobber',*assets[offset:offset+8]],check=True)
         subprocess.run([gh,'release','upload','forge-traductions','--repo',repo,'--clobber',str(out/'catalogue-fr.json')],check=True)
     print(json.dumps({'ready':len(releases),'pending':len(pending),'published':a.publish}),flush=True)
+    return preparation_status(feed)
 
-if __name__=='__main__':main()
+if __name__=='__main__':raise SystemExit(main())
