@@ -1,5 +1,6 @@
 from pathlib import Path
-import json,tempfile,unittest,zipfile
+import json,tempfile,unittest,zipfile,io
+from contextlib import redirect_stdout
 from unittest.mock import patch
 import traduire_pack
 from preparer_catalogues import SAFE
@@ -41,7 +42,7 @@ class Tests(unittest.TestCase):
         from actualiser import preparation_status
         summary=self.root/'summary.md'
         feed={'Releases':[{'Id':'bh.community.pathing','Version':'1.14.4'}],'Pending':[{'Id':'bh.community.pathing','Version':'1.14.5','Reason':'Patch incompatible\nTreeView.cs'}]}
-        self.assertEqual(preparation_status(feed,summary),1)
+        with redirect_stdout(io.StringIO()):self.assertEqual(preparation_status(feed,summary),1)
         text=summary.read_text(encoding='utf-8');self.assertIn('1.14.5',text);self.assertIn('Patch incompatible TreeView.cs',text)
         self.assertEqual(feed['Releases'][0]['Version'],'1.14.4')
     def test_ready_translation_has_success_status(self):
