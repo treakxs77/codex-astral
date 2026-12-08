@@ -50,6 +50,11 @@ def preparation_status(feed,summary=None):
     if pending:print('::error::Des adaptations restent bloquées. Les versions françaises précédentes sont conservées ; consulter le résumé et les diagnostics.',flush=True)
     return 1 if pending else 0
 
+def pathing_patch(ver):
+    parsed=version(ver)
+    if not parsed or parsed[0] not in (1,2):raise ValueError('Version majeure Pathing sans recette de traduction contrôlée : '+str(ver))
+    return ROOT/('pathing-fr-v2.patch' if parsed[0]==2 else 'pathing-fr.patch')
+
 def pathing(latest,work,out,modeldir):
     ver=latest['version'];official=get(latest['location'],work/'Pathing-officiel.bhm')
     if digest(official)!=latest['hash'].lower():raise ValueError('Empreinte officielle Pathing incorrecte')
@@ -58,8 +63,8 @@ def pathing(latest,work,out,modeldir):
     archive=get('https://codeload.github.com/blish-hud/Pathing/zip/'+commit,work/'source.zip');extract(archive,work/'source');source=next((work/'source').iterdir())
     if json.loads((source/'manifest.json').read_text(encoding='utf-8-sig'))['version']!=ver:raise ValueError('Les sources ne correspondent pas au module publié')
     git_env={**os.environ,'GIT_CEILING_DIRECTORIES':str(source.parent.resolve())}
-    subprocess.run(['git','apply','--check','--ignore-whitespace','--whitespace=nowarn',str(ROOT/'pathing-fr.patch')],cwd=source,env=git_env,check=True)
-    subprocess.run(['git','apply','--ignore-whitespace','--whitespace=nowarn',str(ROOT/'pathing-fr.patch')],cwd=source,env=git_env,check=True)
+    subprocess.run(['git','apply','--check','--ignore-whitespace','--whitespace=nowarn',str(pathing_patch(ver))],cwd=source,env=git_env,check=True)
+    subprocess.run(['git','apply','--ignore-whitespace','--whitespace=nowarn',str(pathing_patch(ver))],cwd=source,env=git_env,check=True)
     if 'CompletionUtil.IsCompleted' not in (source/'UI/Controls/NodeTree/PathingCategoryNode.cs').read_text(encoding='utf-8-sig'):raise ValueError('Adaptation Pathing non appliquée')
     memory=json.loads((ROOT/'pathing-strings.json').read_text(encoding='utf-8'));tree=ET.parse(source/'Strings.resx');translator=Translator(modeldir,ROOT/'memoire-en-fr.json');needed=[]
     for entry in tree.getroot().findall('data'):
