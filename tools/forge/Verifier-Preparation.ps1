@@ -1,4 +1,4 @@
-param([string]$SourceDirectory,[string]$BuildDirectory,[string]$PayloadDirectory)
+﻿param([string]$SourceDirectory,[string]$BuildDirectory,[string]$PayloadDirectory)
 $ErrorActionPreference = 'Stop'
 $taskRoot = $PSScriptRoot
 $build = $BuildDirectory
@@ -26,7 +26,8 @@ $frenchExe = Join-Path $build 'TestsFrench.exe'
 if ($LASTEXITCODE -ne 0) { throw 'Compilation tests langue impossible.' }
 & $frenchExe $build $packs
 if ($LASTEXITCODE -ne 0) { throw 'Échec tests français.' }
-$integration = [IO.File]::ReadAllText((Join-Path $archive 'IntegrationTests.cs'))
+$integrationName = if (([version]([IO.File]::ReadAllText((Join-Path $source 'manifest.json')) | ConvertFrom-Json).version).Major -ge 2) { 'IntegrationTestsV2.cs' } else { 'IntegrationTests.cs' }
+$integration = [IO.File]::ReadAllText((Join-Path $archive $integrationName))
 $packLiteral = $packs.Replace('\','/')
 $integration = $integration.Replace('Directory.GetFiles(Path.Combine(dir,"A-installer/markers"),"*.taco")',('Directory.GetFiles("'+$packLiteral+'","*-FR-Classement-des-succes.taco").Where(p => !Path.GetFileName(p).StartsWith("Tehs-"))'))
 $integration = $integration.Replace('Path.Combine(dir,"../Forge de Tyrie/Forge-Packs/Tehs-Trails-FR-Classement-des-succes.taco")',('"'+$packLiteral+'/Tehs-Trails-FR-Classement-des-succes.taco"'))
@@ -35,5 +36,5 @@ $integrationPath = Join-Path $build 'IntegrationTests.cs'
 $integrationExe = Join-Path $build 'IntegrationTests.exe'
 & $compiler $common ('/out:'+$integrationExe) $integrationPath
 if ($LASTEXITCODE -ne 0) { throw 'Compilation intégration impossible.' }
-& $integrationExe $build
+& $integrationExe $build $packs
 if ($LASTEXITCODE -ne 0) { throw 'Échec intégration Terminés.' }

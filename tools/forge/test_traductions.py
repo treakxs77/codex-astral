@@ -51,4 +51,15 @@ class Tests(unittest.TestCase):
         self.assertEqual(preparation_status({'Releases':[{'Version':'1.14.5'}],'Pending':[]},summary),0)
         self.assertIn('adaptations bloquées : 0',summary.read_text(encoding='utf-8'))
 
+class PathingVersions(unittest.TestCase):
+    def test_patch_for_each_supported_major(self):
+        from actualiser import pathing_patch
+        self.assertEqual(pathing_patch('1.14.5').name,'pathing-fr.patch')
+        self.assertEqual(pathing_patch('2.0.2').name,'pathing-fr-v2.patch')
+        self.assertTrue(pathing_patch('2.0.2').is_file())
+    def test_unsupported_major_is_not_silently_reused(self):
+        from actualiser import pathing_patch
+        for version in ['3.0.0','invalid']:
+            with self.assertRaises(ValueError):pathing_patch(version)
+
 if __name__=='__main__':unittest.main()
