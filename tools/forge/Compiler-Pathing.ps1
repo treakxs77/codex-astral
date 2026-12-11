@@ -1,4 +1,4 @@
-param([string]$BlishExe,[string]$SourceDirectory,[string]$OfficialPackage,[string]$OutputDirectory,[string]$Version='1.14.4')
+﻿param([string]$BlishExe,[string]$SourceDirectory,[string]$OfficialPackage,[string]$OutputDirectory,[string]$Version='1.14.4')
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $taskRoot = $PSScriptRoot
@@ -88,8 +88,9 @@ foreach ($name in $originalFrench.GetManifestResourceNames()) {
 if ($LASTEXITCODE -ne 0) { throw 'Échec de compilation de la langue française.' }
 $manifestPath = Join-Path $stage 'manifest.json'
 $manifest = [IO.File]::ReadAllText($manifestPath) | ConvertFrom-Json
-$manifest.name = 'Pathing · Français et Terminés'
-$manifest | Add-Member -NotePropertyName forge_translation -NotePropertyValue @{language='fr';completionTracking=$true;baseVersion=$Version} -Force
+$hasReplay=Test-Path -LiteralPath (Join-Path $source 'Utility\ReplayMode.cs')
+$manifest.name = if($hasReplay){'Pathing · Français, Terminés et Refaire'}else{'Pathing · Français et Terminés'}
+$manifest | Add-Member -NotePropertyName forge_translation -NotePropertyValue @{language='fr';completionTracking=$true;baseVersion=$Version;replay=$hasReplay;replayRevision=$(if($hasReplay){1}else{0})} -Force
 $manifest.description = 'Édition personnelle française : menus, options et téléchargement de packs avec indication FR / US / FR-US. Classement des succès terminés conservé. Basée sur Pathing VERSION de Blish HUD.'.Replace('VERSION',$Version)
 foreach ($property in $manifest.api_permissions.PSObject.Properties) { $property.Value.details = 'Permet de suivre la progression des succès et les marqueurs associés.' }
 [IO.File]::WriteAllText($manifestPath,($manifest | ConvertTo-Json -Depth 20),(New-Object Text.UTF8Encoding($false)))

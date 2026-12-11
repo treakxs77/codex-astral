@@ -91,7 +91,14 @@ def pathing(latest,work,out,modeldir):
     checks=subprocess.run(['powershell.exe','-NoProfile','-ExecutionPolicy','Bypass','-File',str(ROOT/'Verifier-Preparation.ps1'),'-SourceDirectory',str(source),'-BuildDirectory',str(out/'Build'),'-PayloadDirectory',str(packs)],capture_output=True,text=True,encoding='utf-8',errors='replace')
     (work/'tests.log').write_text(checks.stdout+'\n'+checks.stderr,encoding='utf-8')
     if checks.returncode:raise RuntimeError('Tests Pathing échoués ; voir tests.log')
-    return recipe('bh.community.pathing','modules',ver,latest['location'],latest['hash'].lower(),french)
+    if version(ver)[0]==2:
+        replay=subprocess.run(['powershell.exe','-NoProfile','-ExecutionPolicy','Bypass','-File',str(ROOT/'Tests/Verifier-Rejouer.ps1'),'-SourceDirectory',str(source),'-BuildDirectory',str(out/'Build'),'-PacksDirectory',str(packs)],capture_output=True,text=True,encoding='utf-8',errors='replace')
+        (work/'tests-replay.log').write_text(replay.stdout+'\n'+replay.stderr,encoding='utf-8')
+        if replay.returncode:raise RuntimeError('Tests du mode Refaire échoués ; voir tests-replay.log')
+    result=recipe('bh.community.pathing','modules',ver,latest['location'],latest['hash'].lower(),french)
+    result['RecipeHash']=digest(pathing_patch(ver))
+    result['Dependencies']=manifest.get('dependencies',{})
+    return result
 
 def main():
     p=argparse.ArgumentParser();p.add_argument('--seed',action='store_true');p.add_argument('--publish',action='store_true');p.add_argument('--payload',type=Path);p.add_argument('--work',type=Path,default=ROOT/'Travail');p.add_argument('--output',type=Path,default=ROOT/'Distribution');a=p.parse_args()
@@ -123,8 +130,13 @@ def main():
     try:
         if a.seed:
             french=out/('Pathing-'+latest['version']+'-FR-Descriptifs-Termines.bhm');shutil.copyfile(a.payload/french.name,french);releases.append(recipe('bh.community.pathing','modules',latest['version'],latest['location'],latest['hash'].lower(),french))
-        elif previous.get('bh.community.pathing',{}).get('Version')==latest['version']:releases.append(previous['bh.community.pathing'])
-        else:releases.append(pathing(latest,work,out,m))
+        elif previous.get('bh.community.pathing',{}).get('Version')==latest['version'] and previous['bh.community.pathing'].get('RecipeHash')==digest(pathing_patch(latest['version'])):releases.append(previous['bh.community.pathing'])
+        else:
+            updated=pathing(latest,work,out,m)
+            prior=previous.get('bh.community.pathing',{})
+            if prior.get('Version')==updated['Version']:
+                updated['ReplacesFrenchHashes']=sorted(set(prior.get('ReplacesFrenchHashes',[])+[prior['FrenchHash']]))
+            releases.append(updated)
     except Exception as ex:
         pending.append({'Id':'bh.community.pathing','Version':latest['version'],'Reason':str(ex)});print('::warning::Pathing : '+str(ex),flush=True)
         if 'bh.community.pathing' in previous:releases.append(previous['bh.community.pathing'])
@@ -134,7 +146,7 @@ def main():
     if curated:
         translated=[r for r in translated if r['namespace']!='bh.community.pathing' or r['version']==curated['Version']]
         for r in translated:
-            if r['namespace']=='bh.community.pathing':r['location']=curated['FrenchUrl'];r['hash']=curated['FrenchHash'];r['name']='Pathing · Français et Terminés'
+            if r['namespace']=='bh.community.pathing':r['location']=curated['FrenchUrl'];r['hash']=curated['FrenchHash'];r['name']='Pathing · Français, Terminés et Refaire'
     raw=json.dumps(translated,ensure_ascii=False,indent=2).encode('utf-8');(out/'packages.json').write_bytes(raw);(out/'packages.gz').write_bytes(gzip.compress(raw,mtime=0))
     (out/'preview-packages.gz').write_bytes(gzip.compress(b'[]',mtime=0));(out/'preview-packages.json').write_text('[]',encoding='utf-8')
     shutil.copyfile(ROOT/'memoire-en-fr.json',out/'memoire-en-fr.json')
