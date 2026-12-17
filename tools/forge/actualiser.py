@@ -11,6 +11,7 @@ from traduire_pack import translate
 ROOT=Path(__file__).resolve().parent
 FEED_BASE='https://github.com/treakxs77/codex-astral/releases/download/forge-traductions/'
 PACKS={'tw_ALL_IN_ONE.taco':'Tekkit-All-In-One-FR-Classement-des-succes.taco','LadyElyssa.taco':'Lady-Elyssa-Guides-FR-Classement-des-succes.taco','LadyElyssaAP.taco':'Lady-Elyssa-Succes-et-Collections-FR-Classement-des-succes.taco','TehsTrails.taco':'Tehs-Trails-FR-Classement-des-succes.taco'}
+PATHING_RESOURCES=('CompletionDefinitions.json','PackLanguages.json','PackText.fr.json')
 
 def get(url,path):
     if not url.startswith('https://'):raise ValueError('HTTPS requis')
@@ -55,6 +56,24 @@ def pathing_patch(ver):
     if not parsed or parsed[0] not in (1,2):raise ValueError('Version majeure Pathing sans recette de traduction contrôlée : '+str(ver))
     return ROOT/('pathing-fr-v2.patch' if parsed[0]==2 else 'pathing-fr.patch')
 
+def stage_pathing_resources(source):
+    # These are our curated data, not files supplied by upstream Pathing.
+    # Validate the complete bundle before copying anything into a clean checkout.
+    files=[]
+    for name in PATHING_RESOURCES:
+        resource=ROOT/'PathingResources'/name
+        if not resource.is_file():raise ValueError('Ressource française Pathing absente : '+name)
+        if not isinstance(json.loads(resource.read_text(encoding='utf-8-sig')),dict):
+            raise ValueError('Ressource française Pathing invalide : '+name)
+        files.append(resource)
+    for resource in files:shutil.copyfile(resource,source/resource.name)
+
+def pathing_recipe_hash(ver):
+    # A data/compiler correction must rebuild even when upstream version is unchanged.
+    files=[pathing_patch(ver),ROOT/'Compiler-Pathing.ps1',ROOT/'pathing-strings.json']
+    files.extend(ROOT/'PathingResources'/name for name in PATHING_RESOURCES)
+    return hashlib.sha256(''.join(p.name+':'+digest(p)+'\n' for p in files).encode('utf-8')).hexdigest()
+
 def pathing(latest,work,out,modeldir):
     ver=latest['version'];official=get(latest['location'],work/'Pathing-officiel.bhm')
     if digest(official)!=latest['hash'].lower():raise ValueError('Empreinte officielle Pathing incorrecte')
@@ -65,6 +84,7 @@ def pathing(latest,work,out,modeldir):
     git_env={**os.environ,'GIT_CEILING_DIRECTORIES':str(source.parent.resolve())}
     subprocess.run(['git','apply','--check','--ignore-whitespace','--whitespace=nowarn',str(pathing_patch(ver))],cwd=source,env=git_env,check=True)
     subprocess.run(['git','apply','--ignore-whitespace','--whitespace=nowarn',str(pathing_patch(ver))],cwd=source,env=git_env,check=True)
+    stage_pathing_resources(source)
     if 'CompletionUtil.IsCompleted' not in (source/'UI/Controls/NodeTree/PathingCategoryNode.cs').read_text(encoding='utf-8-sig'):raise ValueError('Adaptation Pathing non appliquée')
     memory=json.loads((ROOT/'pathing-strings.json').read_text(encoding='utf-8'));tree=ET.parse(source/'Strings.resx');translator=Translator(modeldir,ROOT/'memoire-en-fr.json');needed=[]
     for entry in tree.getroot().findall('data'):
@@ -96,7 +116,7 @@ def pathing(latest,work,out,modeldir):
         (work/'tests-replay.log').write_text(replay.stdout+'\n'+replay.stderr,encoding='utf-8')
         if replay.returncode:raise RuntimeError('Tests du mode Refaire échoués ; voir tests-replay.log')
     result=recipe('bh.community.pathing','modules',ver,latest['location'],latest['hash'].lower(),french)
-    result['RecipeHash']=digest(pathing_patch(ver))
+    result['RecipeHash']=pathing_recipe_hash(ver)
     result['Dependencies']=manifest.get('dependencies',{})
     return result
 
@@ -130,7 +150,7 @@ def main():
     try:
         if a.seed:
             french=out/('Pathing-'+latest['version']+'-FR-Descriptifs-Termines.bhm');shutil.copyfile(a.payload/french.name,french);releases.append(recipe('bh.community.pathing','modules',latest['version'],latest['location'],latest['hash'].lower(),french))
-        elif previous.get('bh.community.pathing',{}).get('Version')==latest['version'] and previous['bh.community.pathing'].get('RecipeHash')==digest(pathing_patch(latest['version'])):releases.append(previous['bh.community.pathing'])
+        elif previous.get('bh.community.pathing',{}).get('Version')==latest['version'] and previous['bh.community.pathing'].get('RecipeHash')==pathing_recipe_hash(latest['version']):releases.append(previous['bh.community.pathing'])
         else:
             updated=pathing(latest,work,out,m)
             prior=previous.get('bh.community.pathing',{})
