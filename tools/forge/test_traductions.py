@@ -52,6 +52,38 @@ class Tests(unittest.TestCase):
         self.assertIn('adaptations bloquées : 0',summary.read_text(encoding='utf-8'))
 
 class PathingVersions(unittest.TestCase):
+    def test_curated_resources_are_staged_in_a_clean_source(self):
+        from actualiser import stage_pathing_resources,PATHING_RESOURCES,ROOT
+        with tempfile.TemporaryDirectory() as folder:
+            source=Path(folder)
+            stage_pathing_resources(source)
+            self.assertEqual(set(p.name for p in source.iterdir()),set(PATHING_RESOURCES))
+            for name in PATHING_RESOURCES:
+                self.assertEqual((source/name).read_bytes(),(ROOT/'PathingResources'/name).read_bytes())
+                self.assertIsInstance(json.loads((source/name).read_text(encoding='utf-8-sig')),dict)
+
+    def test_missing_resource_fails_before_partial_staging(self):
+        import actualiser
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder);source=root/'source';source.mkdir()
+            bundle=root/'PathingResources';bundle.mkdir()
+            (bundle/'CompletionDefinitions.json').write_text('{}')
+            with patch.object(actualiser,'ROOT',root),self.assertRaisesRegex(ValueError,'PackLanguages.json'):
+                actualiser.stage_pathing_resources(source)
+            self.assertEqual(list(source.iterdir()),[])
+
+    def test_recipe_changes_when_curated_data_changes(self):
+        import actualiser
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder);(root/'PathingResources').mkdir()
+            names=['pathing-fr-v2.patch','Compiler-Pathing.ps1','pathing-strings.json']
+            names+=['PathingResources/'+name for name in actualiser.PATHING_RESOURCES]
+            for name in names:(root/name).write_text('{}')
+            with patch.object(actualiser,'ROOT',root):
+                before=actualiser.pathing_recipe_hash('2.0.3')
+                (root/'PathingResources/PackText.fr.json').write_text('{"new":"Nouveau"}')
+                self.assertNotEqual(before,actualiser.pathing_recipe_hash('2.0.3'))
+
     def test_patch_for_each_supported_major(self):
         from actualiser import pathing_patch
         self.assertEqual(pathing_patch('1.14.5').name,'pathing-fr.patch')

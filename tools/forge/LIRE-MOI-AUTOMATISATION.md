@@ -19,3 +19,5 @@ Commandes de préparation :
 Le premier amorçage utilise `--seed --payload <Forge-Packs>`. Il doit être fait avec des paquets déjà construits et vérifiés. Le compte GitHub CLI doit disposer de repo pour publier les catalogues et de workflow pour installer ou modifier la tâche.
 
 Les sources Pathing restent soumises à leur licence d’origine, jointe avec les outils. Les paquets conservent les licences et crédits des auteurs.
+
+Les trois fichiers de `PathingResources/` font partie de notre adaptation : définitions de progression, langues des packs et descriptifs français. Ils sont validés puis copiés dans chaque extraction neuve des sources Pathing avant compilation. Ils ne doivent pas dépendre de fichiers laissés par une préparation précédente. L’empreinte de recette inclut ces données, le correctif, le compilateur et les libellés validés ; leur modification déclenche une nouvelle préparation même si la version officielle n’a pas changé.
